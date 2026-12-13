@@ -171,3 +171,29 @@ X_test[sayisal_sutunlar] = scaler.transform(X_test[sayisal_sutunlar])
 print("Temiz tablo boyutu:", df_clean.shape)
 print("Eğitim seti (X_train):", X_train.shape, "| Eksik değer:", X_train.isnull().sum().sum())
 print("Test seti (X_test):   ", X_test.shape, "| Eksik değer:", X_test.isnull().sum().sum())
+from sklearn.linear_model import LogisticRegression
+from sklearn.ensemble import RandomForestClassifier
+
+# 1. Model: Logistic Regression (Doğrusal ve olasılıksal model)
+log_model = LogisticRegression(class_weight="balanced", max_iter=1000, random_state=42)
+log_model.fit(X_train, y_train)
+
+y_pred_log = log_model.predict(X_test)              # 0 veya 1 sınıf tahmini
+y_prob_log = log_model.predict_proba(X_test)[:, 1]  # İşten ayrılma (1) olasılığı
+
+# 2. Model: Random Forest (Doğrusal olmayan ağaç topluluğu modeli)
+rf_model = RandomForestClassifier(
+    n_estimators=200,         # 200 farklı karar ağacı kur
+    max_depth=6,              # Ezberlemeyi (overfitting) önlemek için ağaç derinliği sınırı
+    class_weight="balanced",  # %16'lık azınlık sınıfını dengele
+    random_state=42
+)
+rf_model.fit(X_train, y_train)
+
+y_pred_rf = rf_model.predict(X_test)
+y_prob_rf = rf_model.predict_proba(X_test)[:, 1]
+
+print("Modeller başarıyla eğitildi.")
+print("Test setindeki gerçek 'Yes' (ayrılan) sayısı:", y_test.sum())
+print("Logistic Regression'ın 'Yes' dediği kişi sayısı:", y_pred_log.sum())
+print("Random Forest'ın 'Yes' dediği kişi sayısı:      ", y_pred_rf.sum())
