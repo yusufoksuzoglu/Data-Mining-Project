@@ -55,3 +55,56 @@ for i in range(len(corr_mat.columns)):
     for j in range(i + 1, len(corr_mat.columns)):
         if corr_mat.iloc[i, j] > 0.80:
             print(f"{corr_mat.columns[i]} <-> {corr_mat.columns[j]}: r = {corr_mat.iloc[i, j]:.4f}")
+from scipy.stats import pearsonr, chi2_contingency
+from sklearn.feature_selection import mutual_info_classif
+
+# Tekrar eden satırları ve gizli eksikleri (<undefined>) temizleyerek teste hazırla
+df_test = df.drop_duplicates().copy()
+df_test["JobRole"] = df_test["JobRole"].replace("<undefined>", np.nan)
+y_hedef = df_test["Attrition"].map({"No": 0, "Yes": 1})
+
+# 1. TEST: Sabit (Varyansı 0) Sütunlar
+sabitler = [c for c in df_test.columns if df_test[c].nunique() <= 1]
+print("1) SABİT SÜTUNLAR (Varyans = 0):", sabitler)
+
+# 2. TEST: Sayısal Sütunlarda Doğrusal (Pearson) + Doğrusal Olmayan (Mutual Info) Testi
+sayisal_cols = [c for c in df_test.select_dtypes(include=[np.number]).columns if c not in sabitler]
+
+sayisal_sonuc = []
+for col in sayisal_cols:
+    s = df_test[col].fillna(df_test[col].median())
+    r, p_val = pearsonr(s, y_hedef)
+    mi = mutual_info_classif(s.values.reshape(-1, 1), y_hedef, random_state=42)[0]
+    sayisal_sonuc.append({
+        "Sütun": col,
+        "Korelasyon (r)": round(r, 4),
+        "p-değeri": round(p_val, 4),
+        "Mutual_Info": round(mi, 4)
+    })
+
+print("\n2) SAYISAL SÜTUNLARIN ANLAMLILIK TABLOSU (En anlamsızdan en anlamlıya):")
+print(pd.DataFrame(sayisal_sonuc).sort_values(by="p-değeri", ascending=False).to_string(index=False))
+
+# 3. TEST: Kategorik Sütunlarda Ki-Kare (Chi-Square) Bağımsızlık Testi
+kat_cols = [c for c in df_test.select_dtypes(include=["object"]).columns if c not in ["Attrition"] + sabitler]
+
+kat_sonuc = []
+for col in kat_cols:
+    tablo = pd.crosstab(df_test[col].fillna("Missing"), df_test["Attrition"])
+    chi2, p_val, _, _ = chi2_contingency(tablo)
+    kat_sonuc.append({
+        "Sütun": col,
+        "Ki-Kare (chi2)": round(chi2, 4),
+        "p-değeri": round(p_val, 4)
+    })
+
+print("\n3) KATEGORİK SÜTUNLARIN Kİ-KARE BAĞIMSIZLIK TESTİ (En anlamsızdan en anlamlıya):")
+print(pd.DataFrame(kat_sonuc).sort_values(by="p-değeri", ascending=False).to_string(index=False))
+
+# 4. TEST: Birbirinin Kopyası Olan (Çoklu Doğrusal Bağlantı |r| > 0.80) Sütunlar
+print("\n4) AŞIRI KORELASYONLU SÜTUN ÇİFTLERİ (|r| > 0.80):")
+corr_mat = df_test[sayisal_cols].corr().abs()
+for i in range(len(corr_mat.columns)):
+    for j in range(i + 1, len(corr_mat.columns)):
+        if corr_mat.iloc[i, j] > 0.80:
+            print(f"{corr_mat.columns[i]} <-> {corr_mat.columns[j]}: r = {corr_mat.iloc[i, j]:.4f}")
