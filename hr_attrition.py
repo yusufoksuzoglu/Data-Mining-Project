@@ -197,3 +197,67 @@ print("Modeller başarıyla eğitildi.")
 print("Test setindeki gerçek 'Yes' (ayrılan) sayısı:", y_test.sum())
 print("Logistic Regression'ın 'Yes' dediği kişi sayısı:", y_pred_log.sum())
 print("Random Forest'ın 'Yes' dediği kişi sayısı:      ", y_pred_rf.sum())
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.metrics import (
+    accuracy_score, precision_score, recall_score, f1_score,
+    roc_auc_score, confusion_matrix, roc_curve
+)
+
+# 1. Tüm metrikleri tek karşılaştırma tablosunda topla
+sonuc_tablosu = pd.DataFrame({
+    "Metrik": [
+        "Accuracy (Genel Doğruluk)",
+        "Precision (Kesinlik - Yes)",
+        "Recall (Duyarlılık - Yes)",
+        "F1-Score (Yes)",
+        "ROC-AUC"
+    ],
+    "Logistic Regression": [
+        accuracy_score(y_test, y_pred_log),
+        precision_score(y_test, y_pred_log),
+        recall_score(y_test, y_pred_log),
+        f1_score(y_test, y_pred_log),
+        roc_auc_score(y_test, y_prob_log)
+    ],
+    "Random Forest": [
+        accuracy_score(y_test, y_pred_rf),
+        precision_score(y_test, y_pred_rf),
+        recall_score(y_test, y_pred_rf),
+        f1_score(y_test, y_pred_rf),
+        roc_auc_score(y_test, y_prob_rf)
+    ]
+}).round(4)
+
+print("=== MODEL PERFORMANS KARŞILAŞTIRMA TABLOSU ===")
+print(sonuc_tablosu.to_string(index=False))
+
+# 2. Confusion Matrix ve ROC Eğrisi Görselleştirmesi
+fig, axes = plt.subplots(1, 3, figsize=(16, 4.5))
+
+# Grafik A: Logistic Regression Confusion Matrix
+sns.heatmap(confusion_matrix(y_test, y_pred_log), annot=True, fmt="d", cmap="Blues", cbar=False, ax=axes[0],
+            xticklabels=["Tahmin: No (0)", "Tahmin: Yes (1)"],
+            yticklabels=["Gerçek: No (0)", "Gerçek: Yes (1)"])
+axes[0].set_title("Logistic Regression - Confusion Matrix")
+
+# Grafik B: Random Forest Confusion Matrix
+sns.heatmap(confusion_matrix(y_test, y_pred_rf), annot=True, fmt="d", cmap="Greens", cbar=False, ax=axes[1],
+            xticklabels=["Tahmin: No (0)", "Tahmin: Yes (1)"],
+            yticklabels=["Gerçek: No (0)", "Gerçek: Yes (1)"])
+axes[1].set_title("Random Forest - Confusion Matrix")
+
+# Grafik C: ROC Eğrisi Karşılaştırması
+fpr_log, tpr_log, _ = roc_curve(y_test, y_prob_log)
+fpr_rf, tpr_rf, _ = roc_curve(y_test, y_prob_rf)
+
+axes[2].plot(fpr_log, tpr_log, label=f"Logistic Regression (AUC = {roc_auc_score(y_test, y_prob_log):.3f})", linewidth=2)
+axes[2].plot(fpr_rf, tpr_rf, label=f"Random Forest (AUC = {roc_auc_score(y_test, y_prob_rf):.3f})", linewidth=2)
+axes[2].plot([0, 1], [0, 1], "k--", label="Rastgele Tahmin (AUC = 0.500)")
+axes[2].set_xlabel("False Positive Rate (Yanlış Alarm Oranı)")
+axes[2].set_ylabel("True Positive Rate (Recall)")
+axes[2].set_title("ROC Eğrisi Karşılaştırması")
+axes[2].legend(loc="lower right")
+
+plt.tight_layout()
+plt.show()
