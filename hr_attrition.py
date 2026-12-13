@@ -108,3 +108,66 @@ for i in range(len(corr_mat.columns)):
     for j in range(i + 1, len(corr_mat.columns)):
         if corr_mat.iloc[i, j] > 0.80:
             print(f"{corr_mat.columns[i]} <-> {corr_mat.columns[j]}: r = {corr_mat.iloc[i, j]:.4f}")
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+
+# 1. Tekrar eden 29 satırı sil
+df_clean = df.drop_duplicates().copy()
+
+# 2. İstatistiksel test sonuçlarına göre anlamsız / kopya sütunları çıkar
+silinecekler = [
+    "EmployeeCount", "Over18", "StandardHours",                     # Sabit sütunlar (std = 0)
+    "EmployeeNumber",                                               # Kimlik numarası
+    "CareerTenure", "CompensationEstimate",                         # Kopya / yüksek korelasyonlu sütunlar
+    "SurveyScore", "DepartmentGroup",                               # Yapay gürültü sütunları
+    "PerformanceRating", "HourlyRate", "MonthlyRate", "PercentSalaryHike"  # p > 0.50 ve MI ~ 0 olan sütunlar
+]
+df_clean = df_clean.drop(columns=silinecekler)
+
+# 3. Gizli eksik değer olan '<undefined>' etiketini gerçek NaN yap
+df_clean["JobRole"] = df_clean["JobRole"].replace("<undefined>", np.nan)
+
+# 4. Özellikler (X) ve Hedef Değişken (y) ayrımı
+X = df_clean.drop(columns=["Attrition"])
+y = df_clean["Attrition"].map({"No": 0, "Yes": 1})
+
+# 5. Veri sızıntısını önlemek için önce Eğitim (%80) ve Test (%20) olarak böl
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.20, random_state=42, stratify=y
+)
+
+# 6. Yapay aykırı değerleri üst sınıra baskıla (Sınır sadece X_train'den hesaplanır)
+for col in ["MonthlyIncome", "DistanceFromHome"]:
+    Q1 = X_train[col].quantile(0.25)
+    Q3 = X_train[col].quantile(0.75)
+    ust_sinir = Q3 + 1.5 * (Q3 - Q1)
+    X_train[col] = X_train[col].clip(upper=ust_sinir)
+    X_test[col] = X_test[col].clip(upper=ust_sinir)
+
+# 7. Eksik değerleri doldur (Sayısal -> medyan, Kategorik -> en sık görülen değer)
+sayisal_sutunlar = X_train.select_dtypes(include=[np.number]).columns
+kategorik_sutunlar = X_train.select_dtypes(include=["object"]).columns
+
+for col in sayisal_sutunlar:
+    medyan = X_train[col].median()
+    X_train[col] = X_train[col].fillna(medyan)
+    X_test[col] = X_test[col].fillna(medyan)
+
+for col in kategorik_sutunlar:
+    en_sik = X_train[col].mode()[0]
+    X_train[col] = X_train[col].fillna(en_sik)
+    X_test[col] = X_test[col].fillna(en_sik)
+
+# 8. Kategorik sütunları 0-1 sütunlarına çevir (One-Hot Encoding)
+X_train = pd.get_dummies(X_train, drop_first=True)
+X_test = pd.get_dummies(X_test, drop_first=True)
+X_test = X_test.reindex(columns=X_train.columns, fill_value=0)
+
+# 9. Sayısal sütunları ölçekle (StandardScaler)
+scaler = StandardScaler()
+X_train[sayisal_sutunlar] = scaler.fit_transform(X_train[sayisal_sutunlar])
+X_test[sayisal_sutunlar] = scaler.transform(X_test[sayisal_sutunlar])
+
+print("Temiz tablo boyutu:", df_clean.shape)
+print("Eğitim seti (X_train):", X_train.shape, "| Eksik değer:", X_train.isnull().sum().sum())
+print("Test seti (X_test):   ", X_test.shape, "| Eksik değer:", X_test.isnull().sum().sum())
