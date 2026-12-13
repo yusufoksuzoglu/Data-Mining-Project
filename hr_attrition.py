@@ -63,7 +63,7 @@ df_test = df.drop_duplicates().copy()
 df_test["JobRole"] = df_test["JobRole"].replace("<undefined>", np.nan)
 y_hedef = df_test["Attrition"].map({"No": 0, "Yes": 1})
 
-# 1. TEST: Sabit (Varyansı 0) Sütunlar
+# 1. TEST: Sabit Sütunlar
 sabitler = [c for c in df_test.columns if df_test[c].nunique() <= 1]
 print("1) SABİT SÜTUNLAR (Varyans = 0):", sabitler)
 
@@ -82,7 +82,7 @@ for col in sayisal_cols:
         "Mutual_Info": round(mi, 4)
     })
 
-print("\n2) SAYISAL SÜTUNLARIN ANLAMLILIK TABLOSU (En anlamsızdan en anlamlıya):")
+print("\n2) SAYISAL SÜTUNLARIN ANLAMLILIK TABLOSU (Sırasıyla en anlamsızdan en anlamlıya):")
 print(pd.DataFrame(sayisal_sonuc).sort_values(by="p-değeri", ascending=False).to_string(index=False))
 
 # 3. TEST: Kategorik Sütunlarda Ki-Kare (Chi-Square) Bağımsızlık Testi
@@ -131,12 +131,12 @@ df_clean["JobRole"] = df_clean["JobRole"].replace("<undefined>", np.nan)
 X = df_clean.drop(columns=["Attrition"])
 y = df_clean["Attrition"].map({"No": 0, "Yes": 1})
 
-# 5. Veri sızıntısını önlemek için önce Eğitim (%80) ve Test (%20) olarak böl
+# 5. Veri sızıntısını önlemek adına eldeki Seti Eğitim (%80) ve Test (%20) olarak böl
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.20, random_state=42, stratify=y
 )
 
-# 6. Yapay aykırı değerleri üst sınıra baskıla (Sınır sadece X_train'den hesaplanır)
+# 6. Aykırı değerlerin üst sınıra baskılanması (Sınır sadece X_train'den hesaplanır)
 for col in ["MonthlyIncome", "DistanceFromHome"]:
     Q1 = X_train[col].quantile(0.25)
     Q3 = X_train[col].quantile(0.75)
@@ -144,7 +144,7 @@ for col in ["MonthlyIncome", "DistanceFromHome"]:
     X_train[col] = X_train[col].clip(upper=ust_sinir)
     X_test[col] = X_test[col].clip(upper=ust_sinir)
 
-# 7. Eksik değerleri doldur (Sayısal -> medyan, Kategorik -> en sık görülen değer)
+# 7. Eksik değerleri doldur (Sayısal -> medyan, Kategorik -> en sık görülen değer olacak şekilde)
 sayisal_sutunlar = X_train.select_dtypes(include=[np.number]).columns
 kategorik_sutunlar = X_train.select_dtypes(include=["object"]).columns
 
@@ -163,7 +163,7 @@ X_train = pd.get_dummies(X_train, drop_first=True)
 X_test = pd.get_dummies(X_test, drop_first=True)
 X_test = X_test.reindex(columns=X_train.columns, fill_value=0)
 
-# 9. Sayısal sütunları ölçekle (StandardScaler)
+# 9. Sayısal sütunları ölçekle (StandardScaler - Yüksek değerli sütunların aşırı ağırlıklandırılmasının önlenmesi)
 scaler = StandardScaler()
 X_train[sayisal_sutunlar] = scaler.fit_transform(X_train[sayisal_sutunlar])
 X_test[sayisal_sutunlar] = scaler.transform(X_test[sayisal_sutunlar])
